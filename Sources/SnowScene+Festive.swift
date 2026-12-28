@@ -887,7 +887,7 @@ extension SnowScene {
         cleanupActive = true
         if !cleanupLocalOnly { lastSweepT = t }
 
-        func setupGroundDockOcclusion() -> SKEffectNode? {
+        func setupGroundDockOcclusion() -> SKNode? {
             groundOutsideDockCrop?.removeFromParent()
             groundOutsideDockCrop = nil
             groundInsideDockCrop?.removeFromParent()
@@ -932,17 +932,18 @@ extension SnowScene {
             let inCrop = SKCropNode()
             inCrop.maskNode = insideMask
             inCrop.zPosition = 499
-            let blur = SKEffectNode()
-            blur.shouldEnableEffects = true
-            blur.filter = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: isLiquidGlassDock ? 5.5 : 7.5])
-            blur.alpha = isLiquidGlassDock ? 0.36 : 0.22
-            inCrop.addChild(blur)
+            // 霜化雪铲（Dock 玻璃后的小推车）：原先用 SKEffectNode + CIGaussianBlur 离屏模糊，
+            // 但它是全场景唯一剩下的离屏滤镜，SKRenderer 手渲下偶发把离屏结果画成横贯屏幕的半透明亮带
+            // （副屏偶发闪一下的嫌疑源）。改为普通 SKNode 半透明拷贝，彻底不再有离屏模糊通道。
+            let frost = SKNode()
+            frost.alpha = isLiquidGlassDock ? 0.28 : 0.16
+            inCrop.addChild(frost)
             world.addChild(inCrop)
             groundInsideDockCrop = inCrop
-            return blur
+            return frost
         }
 
-        let groundBlurLayer: SKEffectNode? = (ground != nil) ? setupGroundDockOcclusion() : nil
+        let groundBlurLayer: SKNode? = (ground != nil) ? setupGroundDockOcclusion() : nil
 
         func addSweeper(for surface: CleanupSurface, pile: Pile, scale: CGFloat, alwaysRun: Bool = false) {
             var isRelay = false

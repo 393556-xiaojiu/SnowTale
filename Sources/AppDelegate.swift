@@ -120,6 +120,7 @@ import SpriteKit
     private let sweepOptions: [Int] = [1, 3, 5, 10]
     private var fullscreenSwitch: ToggleSwitchView?
     private var captureSwitch: ToggleSwitchView?
+    private var ext60Switch: ToggleSwitchView?
 
     private var axPill: PillButton?
     private var tipLabel: NSTextField?
@@ -216,9 +217,10 @@ import SpriteKit
     private func targetFrameRate(for id: CGDirectDisplayID) -> Int {
         let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id }
         let maxF = screen?.maximumFramesPerSecond ?? 60
-        // 各屏同一规则：普通模式按 60fps（受各屏刷新率整数分频约束），省电模式才降到 30fps。
-        // 2026-12-28 起取消「副屏固定 30fps」：威哥反馈扩展屏帧率偏低。副屏仍保持 1.25 渲染倍率省像素。
-        let cap = Cfg.saveBattery ? 30 : 60
+        // 各屏同一规则，但扩展屏默认 30fps：2026-12-28 一度把副屏也解锁到 60fps，威哥反馈副屏偶发闪一下（整机 GPU 负载也翻倍），
+        // 改为扩展屏默认 30fps、面板里手动打开「扩展屏 60fps」才解锁；省电模式一律 30fps。副屏仍保持 1.25 渲染倍率省像素。
+        let isMain = id == CGMainDisplayID()
+        let cap = Cfg.saveBattery ? 30 : ((isMain || Cfg.extScreen60) ? 60 : 30)
         // 关键：目标帧率必须是面板刷新率的整数分之一。
         // 90Hz 屏上跑 60fps 会出现「1 刷新 / 2 刷新」交替（3:2 抖动），看着就像掉帧；
         // 取 45fps 后每帧正好 2 个刷新，和 60Hz 屏上的 60fps 一样均匀。
@@ -394,7 +396,7 @@ import SpriteKit
             setvbuf(stdout, nil, _IOLBF, 0)
             // 仅诊断模式：把飞行间隔压到 10 秒，并打出接力时间戳，便于核对跨屏衔接
             Cfg.reindeerInterval = 10
-            print("CFG saverIdle=\(Cfg.screensaverIdleSeconds) hotCorner=\(Cfg.hotCorner) jingle=\(Cfg.jingle) saveBattery=\(Cfg.saveBattery)")
+            print("CFG saverIdle=\(Cfg.screensaverIdleSeconds) hotCorner=\(Cfg.hotCorner) jingle=\(Cfg.jingle) saveBattery=\(Cfg.saveBattery) ext60=\(Cfg.extScreen60)")
             NotificationCenter.default.addObserver(forName: Notification.Name("SnowTaleReindeerRelay"), object: nil, queue: .main) { note in
                 print(String(format: "RELAY %.2f %@", CACurrentMediaTime().truncatingRemainder(dividingBy: 100000), "\(note.object ?? "")"))
             }
@@ -1549,6 +1551,30 @@ import SpriteKit
         garlandStack.addArrangedSubview(capRow)
         capRow.widthAnchor.constraint(equalTo: garlandStack.widthAnchor, constant: -20).isActive = true
 
+        // 扩展屏帧率：默认 30fps（更稳、整机 GPU 负载低一半），打开后扩展屏也跑 60fps
+        let ext60Row = NSStackView()
+        ext60Row.orientation = .horizontal
+        ext60Row.alignment = .centerY
+        ext60Row.spacing = 6
+        let e6T1 = makeLabel("🖥 扩展屏 60fps", size: 10.5, weight: .semibold)
+        let e6T2 = makeLabel("关＝30fps 更省电更稳，开了偶发闪帧", size: 8.5, color: PanelTheme.subText)
+        let e6Col = NSStackView(views: [e6T1, e6T2])
+        e6Col.orientation = .vertical
+        e6Col.alignment = .leading
+        e6Col.spacing = 0.5
+        let e6Sw = ToggleSwitchView()
+        e6Sw.onTint = PanelTheme.accentCyan
+        e6Sw.isOn = Cfg.extScreen60
+        e6Sw.onTap = { [weak self] in self?.toggleExtScreen60() }
+        ext60Switch = e6Sw
+        let e6Sp = NSView()
+        e6Sp.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        ext60Row.addArrangedSubview(e6Col)
+        ext60Row.addArrangedSubview(e6Sp)
+        ext60Row.addArrangedSubview(e6Sw)
+        garlandStack.addArrangedSubview(ext60Row)
+        ext60Row.widthAnchor.constraint(equalTo: garlandStack.widthAnchor, constant: -20).isActive = true
+
         rightCol.addArrangedSubview(garlandCard)
         garlandCard.widthAnchor.constraint(equalTo: rightCol.widthAnchor).isActive = true
 
@@ -1715,6 +1741,7 @@ import SpriteKit
         dockDropSwitch?.isOn = Cfg.dockHoverDropSnow
         fullscreenSwitch?.isOn = Cfg.showOverFullscreen
         captureSwitch?.isOn = Cfg.effectiveCapturable
+        ext60Switch?.isOn = Cfg.extScreen60
 
         let trusted = DockTracker.shared.refreshTrust()
         let needDockAX = (Cfg.snowOnDock || Cfg.christmasTreesEnabled || Cfg.dockBuddyEnabled)
@@ -2165,6 +2192,13 @@ import SpriteKit
     func toggleSaveBattery() {
         Cfg.saveBattery.toggle()
         batteryPill?.isSelectedState = Cfg.saveBattery
+        for overlay in overlays.values { overlay.view.preferredFramesPerSecond = targetFrameRate(for: overlay.geometry.id) }
+        syncFrameTimers()
+    }
+
+    func toggleExtScreen60() {
+        Cfg.extScreen60.toggle()
+        ext60Switch?.isOn = Cfg.extScreen60
         for overlay in overlays.values { overlay.view.preferredFramesPerSecond = targetFrameRate(for: overlay.geometry.id) }
         syncFrameTimers()
     }

@@ -62,6 +62,7 @@ enum Cfg {
     static var capturableOverride: Bool? = nil
     static var effectiveCapturable: Bool { capturableOverride ?? capturable }
     static var saveBattery = true            // 省电模式（降帧并减少雪花数）—— 默认开启以降低双屏负载
+    static var extScreen60 = false           // 扩展屏是否解锁 60fps：默认关＝30fps（稳/省电）；面板打开后扩展屏才跑 60fps（省电模式仍强制 30）
     static var screensaverIdleSeconds = 0    // 圣诞屏保空闲自动触发秒数（0=仅手动，30/60/180/300/600）
     static var hotCorner = 0                 // 触发角：0=关 / 1=左上 / 2=右上 / 3=左下 / 4=右下（触发圣诞屏保）
 
@@ -82,7 +83,7 @@ enum Cfg {
             "\(plowStyle)", "\(plowSpeedScale)", "\(plowLivePreview)", "\(sweepInterval)",
             "\(garlandsEnabled)", "\(garlandPreset)", "\(garlandTwinkle)",
             "\(christmasTreesEnabled)", "\(christmasTreePlacement)",
-            "\(showOverFullscreen)", "\(desktopOnlySnow)", "\(capturable)", "\(preciseDock)", "\(saveBattery)",
+            "\(showOverFullscreen)", "\(desktopOnlySnow)", "\(capturable)", "\(preciseDock)", "\(saveBattery)", "\(extScreen60)",
             "\(screensaverIdleSeconds)", "\(hotCorner)", "\(reindeerInterval)", "\(jingle)", "\(santaWithReindeer)",
             "\(musicRepeatOne)",
         ].joined(separator: "|")
@@ -121,6 +122,7 @@ enum Cfg {
         capturable = ud.bool(forKey: "wic_cfg_capturable")
         preciseDock = (ud.object(forKey: "wic_cfg_preciseDock") as? NSNumber)?.boolValue ?? true
         saveBattery = ud.bool(forKey: "wic_cfg_saveBattery")
+        extScreen60 = ud.bool(forKey: "wic_cfg_ext60")
         screensaverIdleSeconds = ud.integer(forKey: "wic_cfg_saverIdle")
         hotCorner = max(0, min(4, ud.integer(forKey: "wic_cfg_hotCorner")))
         reindeerInterval = CGFloat(dbl("wic_cfg_reindeerInterval", Double(reindeerInterval)))
@@ -156,6 +158,7 @@ enum Cfg {
         ud.set(capturable, forKey: "wic_cfg_capturable")
         ud.set(preciseDock, forKey: "wic_cfg_preciseDock")
         ud.set(saveBattery, forKey: "wic_cfg_saveBattery")
+        ud.set(extScreen60, forKey: "wic_cfg_ext60")
         ud.set(screensaverIdleSeconds, forKey: "wic_cfg_saverIdle")
         ud.set(hotCorner, forKey: "wic_cfg_hotCorner")
         ud.set(Double(reindeerInterval), forKey: "wic_cfg_reindeerInterval")
