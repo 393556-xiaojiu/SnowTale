@@ -216,10 +216,9 @@ import SpriteKit
     private func targetFrameRate(for id: CGDirectDisplayID) -> Int {
         let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id }
         let maxF = screen?.maximumFramesPerSecond ?? 60
-        // 副屏固定 30fps 省资源（2026-12-25 威哥定）：雪和动物慢一半帧率肉眼难辨，
-        // GPU 渲染与 WindowServer 全屏透明层合成压力直接减半。主屏保持 60fps。
-        let isMain = id == CGMainDisplayID()
-        let cap = (Cfg.saveBattery || !isMain) ? 30 : 60
+        // 各屏同一规则：普通模式按 60fps（受各屏刷新率整数分频约束），省电模式才降到 30fps。
+        // 2026-12-28 起取消「副屏固定 30fps」：威哥反馈扩展屏帧率偏低。副屏仍保持 1.25 渲染倍率省像素。
+        let cap = Cfg.saveBattery ? 30 : 60
         // 关键：目标帧率必须是面板刷新率的整数分之一。
         // 90Hz 屏上跑 60fps 会出现「1 刷新 / 2 刷新」交替（3:2 抖动），看着就像掉帧；
         // 取 45fps 后每帧正好 2 个刷新，和 60Hz 屏上的 60fps 一样均匀。
